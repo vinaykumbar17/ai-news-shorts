@@ -1076,6 +1076,7 @@ const getFallbackImage = ({
 // ============================================================
 
 module.exports = {
+  createImageQueries,
   generateStoryImage,
   searchUnsplashImage,
   getFallbackImage,

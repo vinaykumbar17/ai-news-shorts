@@ -1,7 +1,6 @@
 const { generateStorySummary } = require("./aiService");
 
 const {
-  generateStoryImage,
   searchUnsplashImage,
   getFallbackImage,
 } = require("./imageService");
@@ -345,53 +344,11 @@ const buildStoryFromCluster = async (
   }
 
   // ==========================================================
-  // IMAGE PIPELINE
-  //
-  // Priority:
-  // 1. Hugging Face
-  // 2. Unsplash
-  // 3. Original source image
-  // ==========================================================
-
-  if (useAI) {
-    try {
-      console.log(
-        `🎨 Trying Hugging Face image for: ${primaryArticle.title}`
-      );
-
-      imageUrl =
-        await generateStoryImage({
-          headline: primaryArticle.title,
-          summary,
-        });
-
-      if (imageUrl) {
-        imageProvider =
-          "Hugging Face";
-
-        console.log(
-          "✅ Using Hugging Face image"
-        );
-      }
-    } catch (error) {
-      console.error(
-        "❌ Hugging Face image error:",
-        error?.message || error
-      );
-
-      imageUrl = "";
-    }
-  }
-
-  // ==========================================================
-  // AUTOMATIC UNSPLASH FALLBACK
-  // ==========================================================
+  // Prefer a publisher photo and avoid generating images during search.
+  imageUrl = getFallbackImage({ sourceImage: primaryArticle.imageUrl });
+  if (imageUrl) imageProvider = "Source";
 
   if (!imageUrl) {
-    console.log(
-      "🔄 Hugging Face unavailable. Trying Unsplash..."
-    );
-
     try {
       const unsplashResult =
         await searchUnsplashImage({
@@ -414,27 +371,6 @@ const buildStoryFromCluster = async (
       console.error(
         "❌ Unsplash fallback error:",
         error?.message || error
-      );
-    }
-  }
-
-  // ==========================================================
-  // ORIGINAL SOURCE IMAGE FALLBACK
-  // ==========================================================
-
-  if (!imageUrl) {
-    const sourceImage =
-      getFallbackImage({
-        sourceImage:
-          primaryArticle.imageUrl,
-      });
-
-    if (sourceImage) {
-      imageUrl = sourceImage;
-      imageProvider = "Source";
-
-      console.log(
-        "📰 Using original source image"
       );
     }
   }

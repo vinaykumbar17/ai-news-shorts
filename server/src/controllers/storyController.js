@@ -1,3 +1,4 @@
+const { warmPhotos, addPhotos } = require("../services/previewPhotos");
 const Story = require("../models/Story");
 
 const {
@@ -704,15 +705,19 @@ const getGoogleNews = async (req, res) => {
       });
     }
 
+    if (req.query.preview === "1") warmPhotos();
     const articles =
       await fetchGoogleNews(keyword);
 
-    res.json({
-      success: true,
-      keyword,
-      count: articles.length,
-      articles,
-    });
+    const results = req.query.preview === "1"
+      ? filterRelevantArticles(articles, keyword)
+          .sort((a, b) => b.publishedAt - a.publishedAt)
+          .slice(0, 20)
+          .map(({ title, url, sourceName, publishedAt, imageUrl }) =>
+            ({ title, url, sourceName, publishedAt, imageUrl }))
+      : articles;
+
+    res.json({ success: true, keyword, count: results.length, articles: req.query.preview === "1" ? addPhotos(results) : results });
   } catch (error) {
     console.error(
       "Google News controller error:",

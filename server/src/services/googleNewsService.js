@@ -1,6 +1,7 @@
 const Parser = require("rss-parser");
 
 const parser = new Parser({
+  timeout: 8000,
   customFields: {
     item: [
       ["media:content", "mediaContent"],
@@ -174,7 +175,16 @@ const cleanHeadline = (
 // FETCH GOOGLE NEWS
 // ============================================================
 
-const fetchGoogleNews = async (keyword) => {
+// Headline previews and AI search share only an unfinished RSS request.
+const pending = new Map();
+const fetchGoogleNews = (keyword) => {
+  if (!pending.has(keyword)) {
+    pending.set(keyword, readFeed(keyword).finally(() => pending.delete(keyword)));
+  }
+  return pending.get(keyword);
+};
+
+const readFeed = async (keyword) => {
   try {
     const encodedKeyword =
       encodeURIComponent(keyword);

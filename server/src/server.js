@@ -7,7 +7,7 @@ const storyRoutes = require("./routes/storyRoutes");
 
 const PORT = process.env.PORT || 5000;
 
-connectDB();
+connectDB().then(require("./services/previewPhotos").warmPhotos);
 
 const app = express();
 
