@@ -100,3 +100,20 @@ textarea:disabled {
 .live-dot {
   animation: liveBlink 1.5s ease-in-out infinite;
 }
+
+.short-copy {
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  background: linear-gradient(transparent, #000b 18%, #000d);
+  padding-top: 2rem;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.short-copy h2 { font-size: clamp(1.1rem, 3.4dvh, 2.5rem); }
+@media (max-height: 560px) {
+  #shorts-feed .short-actions { bottom: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html, #shorts-feed { scroll-behavior: auto; }
+  .live-dot { animation: none; }
+}

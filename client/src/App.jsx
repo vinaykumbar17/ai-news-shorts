@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   ArrowRight,
@@ -6,12 +6,13 @@ import {
   Sparkles,
   TrendingUp,
   Clock3,
+  House,
   Zap,
   Sun,
   Moon,
 } from "lucide-react";
 
-import { searchNews } from "./services/newsApi";
+import useNews from "./useNews";
 import ShortsFeed from "./components/ShortsFeed";
 import NewsGlanceCard from "./components/NewsGlanceCard";
 
@@ -56,31 +57,11 @@ function App() {
   // Search / API state
   // -----------------------------------------
 
-  const [search, setSearch] = useState("news");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [stories, setStories] = useState([]);
-
-  // -----------------------------------------
-  // Shorts state
-  // -----------------------------------------
-
-  const [currentStoryIndex, setCurrentStoryIndex] =
-    useState(0);
-
-  const [isShortsOpen, setIsShortsOpen] =
-    useState(false);
-
-  // -----------------------------------------
-  // Category state
-  // -----------------------------------------
-
-  const [selectedCategory, setSelectedCategory] =
-    useState("All");
-
-  // -----------------------------------------
-  // Follow system theme
-  // -----------------------------------------
+  const [search, setSearch] = useState("");
+  const { stories, query, load, loading, error, setError } = useNews();
+  const selectedCategory = query.category;
+  const [viewer, setViewer] = useState(null);
+  const [currentStoryIndex, setCurrentStoryIndex] = useState(0);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia(
@@ -105,246 +86,45 @@ function App() {
   }, []);
 
   // -----------------------------------------
-  // Load default news
-  // -----------------------------------------
-
-  useEffect(() => {
-    const loadDefaultNews = async () => {
-      try {
-        setLoading(true);
-        setError("");
-
-        console.log("📰 Loading default All category...");
-
-        const data = await searchNews("news", 20);
-
-        setStories(data.stories || []);
-        setSelectedCategory("All");
-      } catch (error) {
-        console.error(
-          "❌ Default news loading error:",
-          error
-        );
-
-        setError("Failed to fetch news");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadDefaultNews();
-  }, []);
-
-  // -----------------------------------------
-  // Manual theme toggle
-  // -----------------------------------------
-
-  const toggleTheme = () => {
-    setIsDarkMode((current) => !current);
-  };
-
-  // -----------------------------------------
-  // Search news
-  // -----------------------------------------
-
-  const handleSearch = async (event) => {
-    event.preventDefault();
-
-    const keyword = search.trim();
-
-    if (!keyword || loading) {
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-    setStories([]);
-    setCurrentStoryIndex(0);
-    setSelectedCategory("All");
-
-    try {
-      console.log("🔎 Searching for:", keyword);
-
-      const data = await searchNews(
-        keyword,
-        20
-      );
-
-      console.log(
-        "📰 News API response:",
-        data
-      );
-
-      if (!data?.success) {
-        throw new Error(
-          data?.message ||
-            "Failed to fetch news"
-        );
-      }
-
-      setStories(data.stories || []);
-    } catch (error) {
-      console.error(
-        "❌ Search error:",
-        error
-      );
-
-      setError(
-        error?.message ||
-          "Something went wrong while fetching news."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // -----------------------------------------
-  // Select topic
-  // -----------------------------------------
-
+  const toggleTheme = () => setIsDarkMode(value => !value);
   const selectTopic = (topic) => {
     setSearch(topic);
+    load(topic);
   };
-
-  // -----------------------------------------
-  // Category search
-  // -----------------------------------------
-
-  const handleCategorySelect = async (
-    category
-  ) => {
-    if (loading) {
-      return;
-    }
-
-    setSelectedCategory(category);
-
-    const searchKeyword =
-      category === "All"
-        ? "news"
-        : category;
-
-    setSearch(searchKeyword);
-    setLoading(true);
-    setError("");
-    setStories([]);
-    setCurrentStoryIndex(0);
-
-    try {
-      console.log(
-        "🔎 Searching category:",
-        searchKeyword
-      );
-
-      const data = await searchNews(
-        searchKeyword,
-        20
-      );
-
-      console.log(
-        "📰 Category response:",
-        data
-      );
-
-      if (!data?.success) {
-        throw new Error(
-          data?.message ||
-            "Failed to fetch category news"
-        );
-      }
-
-      setStories(data.stories || []);
-    } catch (error) {
-      console.error(
-        "❌ Category search error:",
-        error
-      );
-
-      setError(
-        error?.message ||
-          "Something went wrong while fetching category news."
-      );
-    } finally {
-      setLoading(false);
-    }
+  const handleSearch = (event) => {
+    event.preventDefault();
+    load(search.trim());
   };
-
-  // -----------------------------------------
-  // Automatic refresh every 5 minutes
-  // -----------------------------------------
-
-  useEffect(() => {
-    if (!search.trim()) {
-      return;
+  const handleCategorySelect = (category) => {
+    const home = category === "All";
+    setSearch(home ? "" : category);
+    load(home ? "news" : category, category);
+  };
+  const goHome = () => {
+    setViewer(null);
+    handleCategorySelect("All");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  const viewerStories = useMemo(() => {
+    if (!viewer) return [];
+    const bySource = new Map();
+    for (const story of stories) {
+      if (story.summary) {
+        for (const source of story.sources) bySource.set(source.url, story);
+      }
     }
-
-    const refreshNews = async () => {
-      if (loading) {
-        return;
-      }
-
-      try {
-        console.log(
-          "🔄 Refreshing news:",
-          search.trim()
-        );
-
-        const data = await searchNews(
-          search.trim(),
-          20
-        );
-
-        if (data?.success) {
-          setStories(data.stories || []);
-
-          console.log(
-            `✅ Refreshed ${
-              data.stories?.length || 0
-            } stories`
-          );
-        }
-      } catch (error) {
-        console.error(
-          "❌ Automatic refresh failed:",
-          error
-        );
-      }
-    };
-
-    const interval = setInterval(
-      refreshNews,
-      5 * 60 * 1000
-    );
-
-    return () => {
-      clearInterval(interval);
-    };
-  }, [search]);
-
-  // -----------------------------------------
-  // Open Shorts
-  // -----------------------------------------
+    return viewer.map(item => {
+      const match = bySource.get(item._id);
+      return match ? { ...match, _id: item._id } : item;
+    });
+  }, [viewer, stories]);
 
   const openStory = (index) => {
     setCurrentStoryIndex(index);
-    setIsShortsOpen(true);
+    // Freeze the reading order while summaries arrive in the background.
+    setViewer(stories);
   };
 
-  // -----------------------------------------
-  // Close Shorts
-  // -----------------------------------------
-
-  const closeShorts = () => {
-    setIsShortsOpen(false);
-  };
-
-  // -----------------------------------------
-  // Stories
-  // -----------------------------------------
-
-  const filteredStories = stories;
-
-  // -----------------------------------------
   // Theme classes
   // -----------------------------------------
 
@@ -408,7 +188,7 @@ function App() {
 
   return (
     <main
-      className={`min-h-screen overflow-hidden transition-colors duration-300 ${theme.page}`}
+      className={`min-h-screen overflow-clip transition-colors duration-300 ${theme.page}`}
     >
       {/* -----------------------------------------
           Background glow
@@ -436,7 +216,7 @@ function App() {
           Header
       ----------------------------------------- */}
 
-      <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 py-6 sm:px-8 lg:px-10">
+      <header className="sticky top-0 z-40 mx-auto flex max-w-7xl items-center justify-between px-3 py-3 backdrop-blur-xl sm:px-8 lg:px-10">
         <div className="flex items-center gap-3">
           <div
             className={`flex h-10 w-10 items-center justify-center rounded-xl border shadow-lg transition-colors ${theme.border} ${
@@ -462,13 +242,10 @@ function App() {
         </div>
 
         <div className="flex items-center gap-2">
-          <div
-  className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 py-2 text-[11px] backdrop-blur-md sm:px-4 sm:text-xs ${theme.border} ${theme.headerBadge} ${theme.mutedText}`}
->
-  <span className="live-dot h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-
-  Live news discovery
-</div>
+          <button type="button" onClick={goHome} title="Refresh Home"
+            className="flex items-center gap-1.5 rounded-full bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-500">
+            <House size={16} /> Home
+          </button>
 
           <button
             type="button"
@@ -502,43 +279,16 @@ function App() {
           Hero
       ----------------------------------------- */}
 
-      <section className="relative z-10 mx-auto flex max-w-5xl flex-col items-center px-5 pb-16 pt-16 text-center sm:px-8 sm:pt-24 lg:pt-28">
-        <div
-          className={`mb-6 inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs backdrop-blur-md ${theme.border} ${theme.headerBadge} ${theme.mutedText}`}
-        >
-          <Zap className="h-3.5 w-3.5 text-violet-500" />
-
-          AI-powered news discovery
-        </div>
-
-        <h2 className="max-w-4xl text-5xl font-semibold leading-[1.02] tracking-[-0.045em] sm:text-6xl lg:text-7xl">
-          Understand the news
-          <br />
-
-          <span
-            className={`bg-gradient-to-r bg-clip-text text-transparent ${
-              isDarkMode
-                ? "from-violet-300 via-white to-blue-300"
-                : "from-violet-600 via-zinc-900 to-blue-600"
-            }`}
-          >
-            in seconds.
-          </span>
+      <section className="relative z-10 mx-auto flex max-w-5xl flex-col items-center px-4 pb-5 pt-4 text-center sm:px-8 sm:pt-8">
+        <h2 className="text-3xl font-semibold tracking-tight sm:text-5xl">
+          News in <span className="text-violet-500">seconds.</span>
         </h2>
-
-        <p
-          className={`mt-7 max-w-2xl text-base leading-7 sm:text-lg ${theme.mutedText}`}
-        >
-          Search any topic and discover concise,
-          AI-powered news stories gathered from
-          multiple sources.
-        </p>
 
         {/* Search */}
 
         <form
           onSubmit={handleSearch}
-          className="mt-10 w-full max-w-2xl"
+          className="mt-5 w-full max-w-2xl"
         >
           <div
             className={`group flex items-center rounded-2xl border p-1.5 shadow-2xl backdrop-blur-xl transition duration-300 focus-within:border-violet-400/50 ${theme.border} ${theme.glassBackground} ${
@@ -556,22 +306,12 @@ function App() {
                 setSearch(event.target.value)
               }
               placeholder="Search topics, companies, people..."
-              disabled={loading}
-              className={`min-w-0 flex-1 bg-transparent px-4 py-4 text-sm outline-none sm:text-base ${theme.inputText} ${theme.inputPlaceholder} ${
-                loading
-                  ? "cursor-not-allowed opacity-60"
-                  : ""
-              }`}
+              className={`min-w-0 flex-1 bg-transparent px-4 py-4 text-sm outline-none sm:text-base ${theme.inputText} ${theme.inputPlaceholder} `}
             />
 
             <button
               type="submit"
-              disabled={loading}
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white transition hover:bg-violet-500 active:scale-95 ${
-                loading
-                  ? "cursor-not-allowed opacity-60"
-                  : ""
-              }`}
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white transition hover:bg-violet-500 active:scale-95 `}
               aria-label="Search"
             >
               {loading ? (
@@ -585,7 +325,7 @@ function App() {
 
         {/* Trending */}
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-5 hidden flex-wrap items-center justify-center gap-2 sm:flex">
           <span
             className={`mr-1 text-xs ${theme.verySubtleText}`}
           >
@@ -597,16 +337,11 @@ function App() {
               key={topic}
               type="button"
               onClick={() => selectTopic(topic)}
-              disabled={loading}
               className={`rounded-full border px-3.5 py-2 text-xs transition ${theme.softBorder} ${theme.chipBackground} ${theme.mutedText} ${theme.chipHover} ${
                 isDarkMode
                   ? "hover:border-white/15 hover:text-white"
                   : "hover:border-black/15 hover:text-zinc-900"
-              } ${
-                loading
-                  ? "cursor-not-allowed opacity-50"
-                  : ""
-              }`}
+              } `}
             >
               {topic}
             </button>
@@ -615,7 +350,7 @@ function App() {
 
         {/* Categories */}
 
-        <div className="mt-10 w-full max-w-5xl">
+        <div className="mt-5 w-full max-w-5xl">
           <div
             className={`flex gap-2 overflow-x-auto pb-2 ${
               isDarkMode
@@ -634,7 +369,6 @@ function App() {
                   onClick={() =>
                     handleCategorySelect(category)
                   }
-                  disabled={loading}
                   className={`shrink-0 rounded-full border px-4 py-2.5 text-xs font-medium transition-all duration-200 ${
                     isSelected
                       ? "border-violet-500 bg-violet-600 text-white shadow-lg shadow-violet-500/20"
@@ -643,11 +377,7 @@ function App() {
                             ? "hover:border-white/15 hover:bg-white/[0.06] hover:text-white"
                             : "hover:border-black/15 hover:bg-black/[0.04] hover:text-zinc-900"
                         }`
-                  } ${
-                    loading
-                      ? "cursor-not-allowed opacity-50"
-                      : "active:scale-95"
-                  }`}
+                  } `}
                 >
                   {category}
                 </button>
@@ -661,7 +391,7 @@ function App() {
           Loading
       ----------------------------------------- */}
 
-      {loading && (
+      {loading && !stories.length && (
         <section className="relative z-10 mx-auto max-w-2xl px-5 pb-12 text-center sm:px-8">
           <div
             className={`rounded-3xl border p-8 backdrop-blur-xl ${theme.softBorder} ${theme.softBackground}`}
@@ -736,18 +466,18 @@ function App() {
           News feed
       ----------------------------------------- */}
 
-      {!loading && filteredStories.length > 0 && (
+      {stories.length > 0 && (
         <section className="relative z-10 mx-auto w-full max-w-6xl px-5 pb-16 sm:px-8">
           <div className="mb-6 flex items-end justify-between gap-4">
             <div>
               <p
                 className={`text-xs ${theme.subtleText}`}
               >
-                Latest stories
+                {loading ? "Refreshing..." : "Latest stories"}
               </p>
 
               <h3 className="mt-1 text-2xl font-semibold tracking-tight">
-                {selectedCategory === "All"
+                {!selectedCategory ? query.keyword : selectedCategory === "All"
                   ? "News for you"
                   : `${selectedCategory} news`}
               </h3>
@@ -762,27 +492,18 @@ function App() {
             <div
               className={`hidden rounded-full border px-3 py-1.5 text-xs sm:block ${theme.softBorder} ${theme.chipBackground} ${theme.subtleText}`}
             >
-              {filteredStories.length} stories
+              {stories.length} stories
             </div>
           </div>
 
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-            {filteredStories.map((story) => (
+          <div className="grid w-full gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {stories.map((story, index) => (
               <NewsGlanceCard
+                priority={index < 3}
                 key={story._id}
                 story={story}
                 isDarkMode={isDarkMode}
-                onOpen={() => {
-                  const storyIndex =
-                    stories.findIndex(
-                      (item) =>
-                        item._id === story._id
-                    );
-
-                  if (storyIndex !== -1) {
-                    openStory(storyIndex);
-                  }
-                }}
+                onOpen={() => openStory(index)}
               />
             ))}
           </div>
@@ -968,7 +689,7 @@ function App() {
     Footer / News Intelligence
 ----------------------------------------- */}
 
-{!loading && filteredStories.length > 0 && (
+{stories.length > 0 && (
   <section className="relative z-10 mx-auto w-full max-w-6xl px-5 pb-14 pt-2 sm:px-8 lg:px-10">
 
     {/* Section heading */}
@@ -1119,14 +840,15 @@ function App() {
           Shorts viewer
       ----------------------------------------- */}
 
-      {isShortsOpen && stories.length > 0 && (
+      {viewer && (
         <ShortsFeed
-          stories={stories}
+          stories={viewerStories}
           currentStoryIndex={currentStoryIndex}
           setCurrentStoryIndex={
             setCurrentStoryIndex
           }
-          onClose={closeShorts}
+          onClose={() => setViewer(null)}
+          onHome={goHome}
         />
       )}
     </main>

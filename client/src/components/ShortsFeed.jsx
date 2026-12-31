@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   ExternalLink,
@@ -147,6 +147,7 @@ const ShortsFeed = ({
   currentStoryIndex = 0,
   setCurrentStoryIndex,
   onClose,
+  onHome,
 }) => {
   const feedRef = useRef(null);
 
@@ -161,6 +162,13 @@ const ShortsFeed = ({
     useState(null);
 
   // ==========================================================
+  // Lock the page behind the snap-scrolling viewer.
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, []);
+
   // INITIAL STORY POSITION
   // ==========================================================
 
@@ -243,6 +251,39 @@ const ShortsFeed = ({
   }, [stories, setCurrentStoryIndex]);
 
   // ==========================================================
+  // GO TO STORY
+  // ==========================================================
+
+  const goToStory = useCallback((index) => {
+    if (!feedRef.current) return;
+
+    if (
+      index < 0 ||
+      index >= stories.length
+    ) {
+      return;
+    }
+
+    const target =
+      feedRef.current.querySelector(
+        `[data-story-index="${index}"]`
+      );
+
+    if (!target) return;
+
+    target.scrollIntoView({
+      behavior: "auto",
+      block: "start",
+    });
+
+    setActiveStory(index);
+
+    if (setCurrentStoryIndex) {
+      setCurrentStoryIndex(index);
+    }
+  }, [stories.length, setCurrentStoryIndex]);
+
+  // ==========================================================
   // KEYBOARD NAVIGATION
   // ==========================================================
 
@@ -282,40 +323,7 @@ const ShortsFeed = ({
         handleKeyDown
       );
     };
-  }, [activeStory, selectedSources]);
-
-  // ==========================================================
-  // GO TO STORY
-  // ==========================================================
-
-  const goToStory = (index) => {
-    if (!feedRef.current) return;
-
-    if (
-      index < 0 ||
-      index >= stories.length
-    ) {
-      return;
-    }
-
-    const target =
-      feedRef.current.querySelector(
-        `[data-story-index="${index}"]`
-      );
-
-    if (!target) return;
-
-    target.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
-
-    setActiveStory(index);
-
-    if (setCurrentStoryIndex) {
-      setCurrentStoryIndex(index);
-    }
-  };
+  }, [activeStory, selectedSources, onClose, goToStory]);
 
   // ==========================================================
   // LIKE
@@ -530,7 +538,7 @@ const ShortsFeed = ({
                     object-center
                   "
                   loading={
-                    index <= 1
+                    index === activeStory
                       ? "eager"
                       : "lazy"
                   }
@@ -573,6 +581,7 @@ const ShortsFeed = ({
                 via-transparent
                 to-black/30
               " />
+
 
               {/* =================================================
                   TOP BAR
@@ -628,10 +637,14 @@ const ShortsFeed = ({
                       {story.imageProvider ===
                       "Hugging Face"
                         ? "AI Generated"
-                        : story.imageProvider}
+                        : story.illustrative ? "Illustrative photo" : story.imageProvider}
                     </div>
                   )}
 
+                  <button type="button" onClick={onHome}
+                    className="rounded-full bg-black/60 px-3 py-2 text-xs text-white">
+                    Home
+                  </button>
                   {/* Close */}
 
                   <button
@@ -666,7 +679,7 @@ const ShortsFeed = ({
 
               <div className="
                 absolute
-                bottom-32
+                short-actions bottom-32
                 right-3
                 z-30
                 flex
@@ -790,7 +803,7 @@ const ShortsFeed = ({
 
               <div className="
                 absolute
-                bottom-0
+                short-copy bottom-0
                 left-0
                 right-0
                 z-20
@@ -890,8 +903,7 @@ const ShortsFeed = ({
                   lg:text-lg
                   lg:leading-8
                 ">
-                  {story?.summary ||
-                    "No summary available."}
+                  {story?.summary || ""}
                 </p>
 
                 {/* Why It Matters */}

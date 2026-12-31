@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/stories/:path*",
+      "destination": "https://ai-news-shorts-zatk.onrender.com/api/stories/:path*"
+    }
+  ]
+}

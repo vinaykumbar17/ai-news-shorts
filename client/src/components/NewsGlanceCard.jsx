@@ -22,51 +22,21 @@ function formatTime(dateValue) {
   }).format(date);
 }
 
-function getFallbackStyle(category, isDarkMode) {
-  const categoryName = (category || "General").toLowerCase();
-
-  if (categoryName.includes("movie")) {
-    return isDarkMode
-      ? "bg-gradient-to-br from-fuchsia-950 via-zinc-900 to-purple-950"
-      : "bg-gradient-to-br from-fuchsia-100 via-white to-purple-100";
-  }
-
-  if (
-    categoryName.includes("technology") ||
-    categoryName.includes("tech")
-  ) {
-    return isDarkMode
-      ? "bg-gradient-to-br from-blue-950 via-zinc-900 to-cyan-950"
-      : "bg-gradient-to-br from-blue-100 via-white to-cyan-100";
-  }
-
-  if (categoryName.includes("ai")) {
-    return isDarkMode
-      ? "bg-gradient-to-br from-violet-950 via-zinc-900 to-indigo-950"
-      : "bg-gradient-to-br from-violet-100 via-white to-indigo-100";
-  }
-
-  if (categoryName.includes("sports")) {
-    return isDarkMode
-      ? "bg-gradient-to-br from-emerald-950 via-zinc-900 to-green-950"
-      : "bg-gradient-to-br from-emerald-100 via-white to-green-100";
-  }
-
-  if (categoryName.includes("india")) {
-    return isDarkMode
-      ? "bg-gradient-to-br from-orange-950 via-zinc-900 to-amber-950"
-      : "bg-gradient-to-br from-orange-100 via-white to-amber-100";
-  }
-
-  return isDarkMode
-    ? "bg-gradient-to-br from-violet-950 via-zinc-900 to-blue-950"
-    : "bg-gradient-to-br from-violet-100 via-white to-blue-100";
+function thumbnail(url) {
+  if (!url?.startsWith("https://images.unsplash.com/")) return url;
+  const image = new URL(url);
+  image.searchParams.set("w", "640");
+  image.searchParams.set("h", "360");
+  image.searchParams.set("fit", "crop");
+  image.searchParams.set("q", "72");
+  return image.href;
 }
 
 function NewsGlanceCard({
   story,
   isDarkMode,
   onOpen,
+  priority,
 }) {
   const primarySource = story?.sources?.[0];
   const sourceCount = story?.sources?.length || 0;
@@ -86,7 +56,7 @@ function NewsGlanceCard({
           primarySource?.url || window.location.href
         );
       }
-    } catch (error) {
+    } catch {
       console.log("Share cancelled");
     }
   };
@@ -106,23 +76,24 @@ function NewsGlanceCard({
       <button
         type="button"
         onClick={onOpen}
-        className="group relative block aspect-video w-full overflow-hidden text-left"
+        className={`group relative block w-full overflow-hidden text-left ${story?.imageUrl ? "aspect-video" : "h-16 bg-zinc-800"}`}
       >
-        {story?.imageUrl ? (
+        {story?.imageUrl && (
           <>
             {/* Actual story image */}
             <img
-              src={story.imageUrl}
+              src={thumbnail(story.imageUrl)}
               alt={story?.headline || "News visual"}
               className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-              loading="lazy"
+              loading={priority ? "eager" : "lazy"}
+              fetchPriority={priority ? "high" : "auto"}
             />
 
             {/* Image provider label */}
             {story?.imageProvider && (
               <div className="absolute left-3 top-3 z-20 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur-md">
                 {story.imageProvider === "Unsplash"
-                  ? "Unsplash"
+                  ? (story.illustrative ? "Illustrative photo ? Unsplash" : "Unsplash")
                   : story.imageProvider === "Hugging Face"
                     ? "AI Generated"
                     : story.imageProvider}
@@ -153,48 +124,6 @@ function NewsGlanceCard({
                 </div>
               )}
           </>
-        ) : (
-          /* -----------------------------------------
-             Fallback visual
-          ----------------------------------------- */
-          <div
-            className={`flex h-full w-full items-center justify-center ${getFallbackStyle(
-              story?.category,
-              isDarkMode
-            )}`}
-          >
-            <div className="max-w-[85%] text-center">
-              <p
-                className={`text-[10px] font-semibold uppercase tracking-[0.2em] ${
-                  isDarkMode
-                    ? "text-white/50"
-                    : "text-zinc-500"
-                }`}
-              >
-                AI News Shorts
-              </p>
-
-              <p
-                className={`mt-2 line-clamp-2 text-lg font-semibold leading-6 sm:text-xl ${
-                  isDarkMode
-                    ? "text-white/90"
-                    : "text-zinc-800"
-                }`}
-              >
-                {story?.headline || "Latest news"}
-              </p>
-
-              <p
-                className={`mt-2 text-[11px] ${
-                  isDarkMode
-                    ? "text-white/50"
-                    : "text-zinc-500"
-                }`}
-              >
-                Visual unavailable
-              </p>
-            </div>
-          </div>
         )}
 
         {/* Image overlay */}
